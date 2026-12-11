@@ -1,0 +1,241 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and career target preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "targetRole": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "Resume": {
+      "title": "Resume",
+      "description": "Structured resume created in the builder or extracted from an uploaded document.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "template": {
+          "type": "string",
+          "enum": ["executive", "modern", "minimal"]
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["builder", "uploaded"]
+        },
+        "personalInfo": {
+          "type": "object"
+        },
+        "education": {
+          "type": "array"
+        },
+        "technicalSkills": {
+          "type": "array"
+        },
+        "softSkills": {
+          "type": "array"
+        },
+        "experience": {
+          "type": "array"
+        },
+        "projects": {
+          "type": "array"
+        },
+        "certifications": {
+          "type": "array"
+        },
+        "rawText": {
+          "type": "string",
+          "maxLength": 30000
+        },
+        "latestAtsScore": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "template",
+        "sourceType",
+        "personalInfo",
+        "education",
+        "technicalSkills",
+        "softSkills",
+        "experience",
+        "projects",
+        "certifications",
+        "rawText",
+        "latestAtsScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AnalysisReport": {
+      "title": "AnalysisReport",
+      "description": "AI-generated ATS compatibility audit or Job Description match analysis.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "resumeTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "analysisType": {
+          "type": "string",
+          "enum": ["ats_audit", "jd_match"]
+        },
+        "targetRole": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "atsScore": {
+          "type": "number"
+        },
+        "overallVerdict": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "sectionScores": {
+          "type": "object"
+        },
+        "presentSections": {
+          "type": "array"
+        },
+        "missingSections": {
+          "type": "array"
+        },
+        "foundKeywords": {
+          "type": "array"
+        },
+        "missingKeywords": {
+          "type": "array"
+        },
+        "matchingSkills": {
+          "type": "array"
+        },
+        "missingSkills": {
+          "type": "array"
+        },
+        "suggestions": {
+          "type": "array"
+        },
+        "improvedSummary": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "improvedBullets": {
+          "type": "array"
+        },
+        "jobDescriptionSnippet": {
+          "type": "string",
+          "maxLength": 1500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "resumeId",
+        "resumeTitle",
+        "analysisType",
+        "targetRole",
+        "atsScore",
+        "overallVerdict",
+        "sectionScores",
+        "presentSections",
+        "missingSections",
+        "foundKeywords",
+        "missingKeywords",
+        "matchingSkills",
+        "missingSkills",
+        "suggestions",
+        "improvedSummary",
+        "improvedBullets",
+        "jobDescriptionSnippet",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user profile documents isolated per authenticated user."
+    },
+    "/resumes/{resumeId}": {
+      "schema": {
+        "$ref": "#/entities/Resume"
+      },
+      "description": "User-owned structured and uploaded resumes."
+    },
+    "/analyses/{analysisId}": {
+      "schema": {
+        "$ref": "#/entities/AnalysisReport"
+      },
+      "description": "Saved AI ATS audit and job description match reports."
+    }
+  }
+}

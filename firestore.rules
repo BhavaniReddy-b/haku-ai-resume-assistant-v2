@@ -1,0 +1,225 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core identity and validation primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isStringList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isMapList(arr, maxLen) {
+      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || arr[0] is map);
+    }
+
+    // User profile validation blueprint
+    function isValidUserProfile(data, userId) {
+      return data.uid is string
+        && isValidId(data.uid)
+        && data.uid == userId
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && (!('targetRole' in data) || (data.targetRole is string && data.targetRole.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Resume validation blueprint
+    function isValidPersonalInfo(info) {
+      return info is map
+        && info.keys().hasAll(['fullName', 'email', 'phone', 'location', 'linkedin', 'portfolio', 'targetRole', 'summary'])
+        && info.keys().hasOnly(['fullName', 'email', 'phone', 'location', 'linkedin', 'portfolio', 'targetRole', 'summary'])
+        && info.fullName is string && info.fullName.size() <= 120
+        && info.email is string && info.email.size() <= 200
+        && info.phone is string && info.phone.size() <= 40
+        && info.location is string && info.location.size() <= 120
+        && info.linkedin is string && info.linkedin.size() <= 300
+        && info.portfolio is string && info.portfolio.size() <= 300
+        && info.targetRole is string && info.targetRole.size() <= 120
+        && info.summary is string && info.summary.size() <= 2000;
+    }
+
+    function isValidResume(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.template in ['executive', 'modern', 'minimal']
+        && data.sourceType in ['builder', 'uploaded']
+        && isValidPersonalInfo(data.personalInfo)
+        && isMapList(data.education, 10)
+        && isStringList(data.technicalSkills, 40)
+        && isStringList(data.softSkills, 25)
+        && isMapList(data.experience, 15)
+        && isMapList(data.projects, 15)
+        && isMapList(data.certifications, 15)
+        && data.rawText is string && data.rawText.size() <= 30000
+        && (data.latestAtsScore is int || data.latestAtsScore is float)
+        && data.latestAtsScore >= -1 && data.latestAtsScore <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Analysis report validation blueprint
+    function isValidSectionScores(scores) {
+      return scores is map
+        && scores.keys().hasAll(['formatting', 'impact', 'keywords', 'clarity'])
+        && scores.keys().hasOnly(['formatting', 'impact', 'keywords', 'clarity'])
+        && (scores.formatting is int || scores.formatting is float) && scores.formatting >= 0 && scores.formatting <= 100
+        && (scores.impact is int || scores.impact is float) && scores.impact >= 0 && scores.impact <= 100
+        && (scores.keywords is int || scores.keywords is float) && scores.keywords >= 0 && scores.keywords <= 100
+        && (scores.clarity is int || scores.clarity is float) && scores.clarity >= 0 && scores.clarity <= 100;
+    }
+
+    function isValidAnalysis(data) {
+      return data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.resumeId is string && data.resumeId.size() <= 128
+        && data.resumeTitle is string && data.resumeTitle.size() >= 1 && data.resumeTitle.size() <= 120
+        && data.analysisType in ['ats_audit', 'jd_match']
+        && data.targetRole is string && data.targetRole.size() <= 120
+        && (data.atsScore is int || data.atsScore is float)
+        && data.atsScore >= 0 && data.atsScore <= 100
+        && data.overallVerdict is string && data.overallVerdict.size() <= 600
+        && isValidSectionScores(data.sectionScores)
+        && isStringList(data.presentSections, 15)
+        && isStringList(data.missingSections, 15)
+        && isStringList(data.foundKeywords, 40)
+        && isStringList(data.missingKeywords, 40)
+        && isStringList(data.matchingSkills, 40)
+        && isStringList(data.missingSkills, 40)
+        && isMapList(data.suggestions, 15)
+        && data.improvedSummary is string && data.improvedSummary.size() <= 2000
+        && isMapList(data.improvedBullets, 10)
+        && data.jobDescriptionSnippet is string && data.jobDescriptionSnippet.size() <= 1500
+        && data.createdAt is timestamp;
+    }
+
+    // Users collection: strict PII isolation
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && incoming().keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'targetRole', 'createdAt', 'updatedAt'])
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'targetRole', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // Resumes collection: owner-only CRUD with strict schema & timestamp integrity
+    match /resumes/{resumeId} {
+      allow get: if isValidId(resumeId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      allow create: if isValidId(resumeId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'ownerId', 'title', 'template', 'sourceType', 'personalInfo',
+          'education', 'technicalSkills', 'softSkills', 'experience',
+          'projects', 'certifications', 'rawText', 'latestAtsScore',
+          'createdAt', 'updatedAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'title', 'template', 'sourceType', 'personalInfo',
+          'education', 'technicalSkills', 'softSkills', 'experience',
+          'projects', 'certifications', 'rawText', 'latestAtsScore',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidResume(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(resumeId)
+        && isVerifiedUser()
+        && existing().ownerId == request.auth.uid
+        && isValidResume(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'template', 'personalInfo', 'education', 'technicalSkills',
+            'softSkills', 'experience', 'projects', 'certifications', 'rawText', 'updatedAt'
+          ])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['latestAtsScore', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['template', 'updatedAt'])
+        );
+
+      allow delete: if isValidId(resumeId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+
+    // Analyses collection: owner-only append-only history (create, read, delete)
+    match /analyses/{analysisId} {
+      allow get: if isValidId(analysisId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && existing().ownerId == request.auth.uid;
+
+      allow create: if isValidId(analysisId)
+        && isVerifiedUser()
+        && incoming().keys().hasAll([
+          'ownerId', 'resumeId', 'resumeTitle', 'analysisType', 'targetRole',
+          'atsScore', 'overallVerdict', 'sectionScores', 'presentSections',
+          'missingSections', 'foundKeywords', 'missingKeywords',
+          'matchingSkills', 'missingSkills', 'suggestions', 'improvedSummary',
+          'improvedBullets', 'jobDescriptionSnippet', 'createdAt'
+        ])
+        && incoming().keys().hasOnly([
+          'ownerId', 'resumeId', 'resumeTitle', 'analysisType', 'targetRole',
+          'atsScore', 'overallVerdict', 'sectionScores', 'presentSections',
+          'missingSections', 'foundKeywords', 'missingKeywords',
+          'matchingSkills', 'missingSkills', 'suggestions', 'improvedSummary',
+          'improvedBullets', 'jobDescriptionSnippet', 'createdAt'
+        ])
+        && isValidAnalysis(incoming())
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+
+      allow delete: if isValidId(analysisId) && isVerifiedUser() && existing().ownerId == request.auth.uid;
+    }
+  }
+}

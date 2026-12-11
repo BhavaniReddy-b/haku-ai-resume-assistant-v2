@@ -1,0 +1,6 @@
+{
+  "name": "Haku AI Resume Assistant",
+  "description": "AI-powered resume builder, ATS compatibility checker, job description matcher, and career assistant for students and job seekers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

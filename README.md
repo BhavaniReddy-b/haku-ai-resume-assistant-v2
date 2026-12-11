@@ -1,5 +1,5 @@
 # Haku AI Resume Assistant
-
+https://aistudio.google.com/apps/342e00c0-2492-42cd-ad65-5d607ca3dd78?showAssistant=true&showCode=true
 Haku AI Resume Assistant is a full-stack AI-powered career workspace designed to help students, fresh graduates, and job seekers build structured resumes, extract and audit existing PDF/DOCX resumes, evaluate ATS compatibility, match resumes against job descriptions, and export clean PDFs.
 
 ## Key Features
